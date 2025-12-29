@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Fall Detection Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f5f5;
+      text-align: center;
+      padding: 20px;
+    }
+    h1 {
+      color: #333;
+    }
+    #alert {
+      display: none;
+      background: red;
+      color: white;
+      font-size: 20px;
+      font-weight: bold;
+      padding: 15px;
+      margin: 20px auto;
+      border-radius: 8px;
+      width: 60%;
+      animation: blink 1s infinite;
+    }
+    @keyframes blink {
+      50% { opacity: 0.4; }
+    }
+  </style>
+</head>
+<body>
+  <h1>📊 Fall Detection Dashboard</h1>
+  <div id="alert">⚠️ ALERT: Fall Detected! Caretaker has been notified 🚨</div>
+
+  <canvas id="fallChart" width="600" height="400"></canvas>
+
+  <script>
+    const threshold = 2.5;
+    const ctx = document.getElementById("fallChart").getContext("2d");
+
+    const chart = new Chart(ctx, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: [
+          {
+            label: "Acceleration",
+            data: [],
+            borderColor: "red",
+            tension: 0.3,
+            pointBackgroundColor: []
+          },
+          {
+            label: `Threshold (${threshold})`,
+            data: [],
+            borderColor: "blue",
+            borderDash: [5, 5],
+            pointRadius: 0,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          y: {
+            min: 0,
+            max: 3.5
+          }
+        }
+      }
+    });
+
+    async function updateData() {
+      try {
+        const response = await fetch("/check-fall");
+        const result = await response.json();
+
+        const now = new Date().toLocaleTimeString();
+        const value = isNaN(result.value) ? 0 : result.value; // ✅ Prevent NaN
+
+        // Add new values
+        chart.data.labels.push(now);
+        chart.data.datasets[0].data.push(value);
+        chart.data.datasets[1].data.push(threshold);
+
+        // Point colors based on threshold
+        chart.data.datasets[0].pointBackgroundColor.push(
+          value >= threshold ? "red" : "green"
+        );
+
+        // Keep chart to last 20 points
+        if (chart.data.labels.length > 20) {
+          chart.data.labels.shift();
+          chart.data.datasets[0].data.shift();
+          chart.data.datasets[1].data.shift();
+          chart.data.datasets[0].pointBackgroundColor.shift();
+        }
+
+        chart.update();
+
+        // Show/hide alert
+        document.getElementById("alert").style.display = result.alert
+          ? "block"
+          : "none";
+      } catch (err) {
+        console.error("Error fetching data:", err);
+      }
+    }
+
+    setInterval(updateData, 5000); 
+    updateData();
+  </script>
+</body>
+</html>
